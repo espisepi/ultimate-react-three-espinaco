@@ -10,40 +10,26 @@ const PhyVehicleTerrain = () => {
   const videoTexture = useVideoTexture();
 
   useEffect(() => {
-    // console.log("OYEEEE 1", {
-    //   renderer,
-    //   videoTexture,
-    //   phy,
-    // });
     if (!phy || typeof phy.init !== "function") {
       console.error(
         "Phy.js no está correctamente importado o no tiene init().",
       );
       return;
     }
-    if (!videoTexture) {
-      return;
-    }
-
-    if (!renderer) {
-      return;
-    }
+    if (!videoTexture || !renderer) return;
 
     const materialVideoTexture = new THREE.MeshBasicMaterial({
-      // color:new THREE.Color("red"),
       map: videoTexture,
     });
 
     const materialVideoTextureWireframe = new THREE.MeshBasicMaterial({
-      // color:new THREE.Color("red"),
       map: videoTexture,
       wireframe: true,
     });
 
-    // phy-engine variables
     const debug = 0;
+    let buggy = null;
 
-    // init phy-engine
     phy.init({
       type: "PHYSX",
       worker: true,
@@ -56,7 +42,6 @@ const PhyVehicleTerrain = () => {
     function physicsReady() {
       phy.set({ substep: 2, gravity: [0, -9.81, 0], key: true });
 
-      //   phy.add({ type: "plane" });
       phy.add({
         type: "plane",
         name: "floor",
@@ -64,7 +49,6 @@ const PhyVehicleTerrain = () => {
         visible: false,
       });
 
-      // preLoad
       const maps = [
         "textures/buggy/body_c.jpg",
         "textures/buggy/extra_c.jpg",
@@ -76,39 +60,7 @@ const PhyVehicleTerrain = () => {
       ];
 
       phy.load(["/models/buggy.glb", ...maps], onComplete, "./assets/");
-
-      // code from PhyTower
-      phy.add({
-        type: "highSphere",
-        name: "sphere",
-        size: [0.5],
-        pos: [1, 6, 0],
-        density: 5,
-        restitution: 0.2,
-        friction: 0.2,
-        sleep: true,
-        material: materialVideoTexture,
-      });
-
-      addTower({
-        radius: 1,
-        height: 25,
-        size: [0.1, 0.2],
-        detail: 18,
-        pos: [2, 0, 0],
-      });
-      addTower({
-        radius: 1,
-        height: 25,
-        size: [0.1, 0.2],
-        detail: 18,
-        pos: [-2, 0, 0],
-      });
-
-      phy.setTimeout(run, 1000);
     }
-
-    let buggy;
 
     const onComplete = () => {
       phy.applyMorph("buggy", null, true);
@@ -117,14 +69,12 @@ const PhyVehicleTerrain = () => {
       applyMaterial(model);
 
       const body = model["h_chassis"];
-
       body.material = materialVideoTextureWireframe;
 
       body.traverse((o) => {
-        if (o.material) {
-          o.material = materialVideoTextureWireframe;
-        }
+        if (o.material) o.material = materialVideoTextureWireframe;
       });
+
       const wheel = model["h_wheel"];
       const suspension = model["h_susp_base"];
       const brake = model["h_brake"];
@@ -134,24 +84,21 @@ const PhyVehicleTerrain = () => {
         name: "buggy",
         ray: debug,
         debug: debug,
-        radius: 0.43, // wheels radius
-        deep: 0.3, // wheels deep only for three cylinder
-        wPos: [0.838, 0.43, 1.37], // wheels position on chassis
+        radius: 0.43,
+        deep: 0.3,
+        wPos: [0.838, 0.43, 1.37],
         chassisPos: [0, 0, 0],
         massCenter: [0, 0, 0],
-
         chassisShape: model["h_shape"],
         meshScale: 100,
         chassisMesh: body,
         wheelMesh: wheel,
         brakeMesh: brake,
         suspensionMesh: suspension,
-
-        maxSteering: 14, // the max steer angle in degree
-        s_travel: 0.4, // the total length of suspension
+        maxSteering: 14,
+        s_travel: 0.4,
       });
 
-      // add top spare wheel
       let wtop = wheel.clone();
       wtop.position.set(0, 0.0125, -0.0113);
       wtop.rotation.z = -90 * math.torad;
@@ -161,22 +108,23 @@ const PhyVehicleTerrain = () => {
 
       terrainTest();
 
-      // update after physic step
       phy.setPostUpdate(update);
 
-      // previous step configure phy controls
-      // GROUP
-      const followGroup = new THREE.Group();
-      followGroup.name = "followGroup";
-      scene.add(followGroup);
-
-      // configure phy controls
-      const controls = new Controller(camera, renderer.domElement, buggy);
-      controls.resetAll();
-      phy.setControl(controls);
-
-      phy.follow("buggy", { direct: true, simple: true, decal: [0, 1, 0] });
-      phy.control("buggy");
+      // Asegurar que el vehículo está listo antes de seguirlo
+      setTimeout(() => {
+        if (buggy) {
+          // Asignar el controlador de cámara
+          const controls = new Controller(camera, renderer.domElement, buggy);
+          controls.startFollow(buggy, {
+            direct: true,
+            simple: true,
+            decal: [0, 1, 0],
+          });
+          phy.setControl(controls);
+          phy.follow("buggy", { direct: true, simple: true, decal: [0, 1, 0] });
+          phy.control("buggy");
+        }
+      }, 500);
     };
 
     const terrainTest = () => {
@@ -184,7 +132,6 @@ const PhyVehicleTerrain = () => {
         type: "terrain",
         name: "terra",
         friction: 0.5,
-        //staticFriction:0.5,
         restitution: 0.0,
         uv: 128,
         pos: [0, -5, 0],
@@ -194,9 +141,8 @@ const PhyVehicleTerrain = () => {
         level: [1, 0.2, 0.05],
         expo: 2,
       });
-      // Change material terrain
+
       terrain.material = materialVideoTexture;
-      //   terrain.material.map = videoTexture;
 
       let py = terrain.getHeight(0, 0) + 3;
       if (py < 1) py = 1;
@@ -204,13 +150,13 @@ const PhyVehicleTerrain = () => {
       phy.change({ name: "buggy", pos: [0, py, 0] });
       phy.remove("floor");
 
-      // update after physic step
       phy.setPostUpdate(update);
     };
 
     const update = () => {
+      if (!buggy) return;
+
       let p = buggy.position;
-      //let d = math.distance({ x:p.x, z:p.z });
       let d = math.distanceArray([p.x, 0, p.z]);
 
       if (d > 50) {
@@ -220,16 +166,13 @@ const PhyVehicleTerrain = () => {
         ]);
       }
 
-      //let key = phy.getKey()
-      //phy.update( { name:'buggy', key:key } )
+      // Ajuste manual de la cámara en caso de que no se actualice correctamente
+      camera.position.lerp(new THREE.Vector3(p.x, p.y + 2, p.z + 5), 0.1);
+      camera.lookAt(p);
     };
 
     const applyMaterial = (model) => {
       const mat = {};
-
-      //let Mat = phy.getMat()
-      //let clear = Mat.get('clear')
-
       const path = "./assets/textures/buggy/";
 
       mat["carGlass"] = phy.getMat("carGlass");
@@ -239,7 +182,6 @@ const PhyVehicleTerrain = () => {
         roughness: 0.5,
         metalness: 1.0,
         envMapIntensity: 1.35,
-        // map: phy.texture({ url: path + "body_c.jpg" }),
         map: videoTexture,
         clearcoat: 1.0,
         clearcoatRoughness: 0.03,
@@ -250,7 +192,6 @@ const PhyVehicleTerrain = () => {
         name: "extra",
         roughness: 0.1,
         metalness: 0.6,
-        // map: phy.texture({ url: path + "extra_c.jpg" }),
         map: videoTexture,
         normalMap: phy.texture({ url: path + "extra_n.jpg" }),
         normalScale: [1, -1],
@@ -260,7 +201,6 @@ const PhyVehicleTerrain = () => {
         name: "pilote",
         roughness: 0.4,
         metalness: 0.6,
-        // map: phy.texture({ url: path + "pilote_c.jpg" }),
         map: videoTexture,
       });
 
@@ -271,7 +211,6 @@ const PhyVehicleTerrain = () => {
         name: "wheel",
         roughness: 0.5,
         metalness: 1.0,
-        // map: wheel_map,
         map: videoTexture,
         normalMap: wheel_normal,
         normalScale: [1, -1],
@@ -284,130 +223,21 @@ const PhyVehicleTerrain = () => {
         name: "pneu",
         roughness: 0.7,
         metalness: 0.1,
-        // map: wheel_map,
         map: videoTexture,
         normalMap: wheel_normal,
         normalScale: [2, -2],
       });
 
-      mat["susp"] = phy.material({
-        name: "susp",
-        roughness: 0.6,
-        metalness: 0.4,
-        // map: phy.texture({ url: path + "suspension_c.jpg" }),
-        map: videoTexture,
-      });
-
-      mat["brake"] = phy.material({
-        name: "brake",
-        transparent: true,
-        opacity: 0.2,
-        color: 0xdd3f03,
-        map: videoTexture,
-      });
-
-      let m;
-      for (let o in model) {
-        m = model[o];
-        m.castShadow = true;
-        m.receiveShadow = true;
-        switch (o) {
-          case "h_glasses":
-            m.material = mat.carGlass;
-            m.castShadow = false;
-            break;
-          case "h_pilote":
-            m.material = mat.pilote;
-            break;
-          case "h_pneu":
-            m.material = mat.pneu;
-            break;
-          case "h_hot":
-            m.material = mat.brake;
-            break;
-          case "h_brake":
-          case "h_wheel":
-          case "h_brake_disk":
-          case "h_brake":
-            m.material = mat.wheel;
-            break;
-          case "h_susp_base":
-          case "h_suspension":
-            m.material = mat.susp;
-            break;
-          case "h_steering_wheel":
-          case "h_sit_R":
-          case "h_sit_L":
-          case "h_extra":
-          case "h_pot":
-          case "h_license":
-            m.material = mat.extra;
-            break;
-          default:
-            m.material = mat.body;
-            break;
+      Object.keys(model).forEach((key) => {
+        if (mat[key]) {
+          model[key].material = mat[key];
         }
-      }
+      });
     };
 
-    // code from PhyTower ==========================
-    function run() {
-      // phy.up is use for direct outside update
-      phy.change({ name: "sphere", wake: true });
-    }
+    return () => {};
+  }, [scene, videoTexture, renderer, camera]);
 
-    const addTower = (o) => {
-      let tx, ty, tz;
-      let detail = o.detail === "undefined" ? 10 : o.detail;
-      let density = o.density === "undefined" ? 1 : o.density;
-
-      if (o.pos) {
-        tx = o.pos[0];
-        ty = o.pos[1];
-        tz = o.pos[2];
-      } else {
-        tx = ty = tz = 0;
-      }
-
-      let px, py, pz, angle, rad;
-      let radius = o.radius || 1;
-      let height = o.height || 1;
-      let sx = o.size[0] || 1,
-        sy = o.size[1] || 1,
-        sz = (radius * 6) / detail;
-
-      for (let j = 0; j < height; j++) {
-        for (let i = 0; i < detail; i++) {
-          rad = radius;
-          angle = ((Math.PI * 2) / detail) * (i + (j & 1) * 0.5);
-          px = tx + Math.cos(angle) * rad;
-          py = ty + sy + j * sy - sy * 0.5;
-          pz = tz - Math.sin(angle) * rad;
-
-          phy.add({
-            instance: "boxbase",
-            type: "box",
-            radius: 0.02,
-            size: [sx, sy, sz],
-            pos: [px, py, pz],
-            rot: [0, angle * (180 / Math.PI), 0],
-            density: density,
-            mass: 0.1,
-            restitution: 0.6,
-            friction: 0.4,
-            sleep: true,
-            startSleep: true,
-            material: materialVideoTexture,
-          });
-        }
-      }
-    };
-
-    return () => {
-      // TODO: remove phy component
-      // phy.remove(vehicle);
-    };
-  }, [scene, videoTexture, renderer]);
   return null;
 };
 
