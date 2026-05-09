@@ -52,7 +52,7 @@ export default function IframeGBA({
   }, [canvasIframe]);
 
   useFrame(() => {
-      // console.log(displayTextureGbaGame,videoPoints,canvasTexture)
+    // console.log(displayTextureGbaGame,videoPoints,canvasTexture)
 
     // if (displayTextureGbaGame && videoPoints && canvasTexture && canvasIframeRef.current) {console.log("ss")
     if (displayTextureGbaGame && videoPoints && canvasTexture) {

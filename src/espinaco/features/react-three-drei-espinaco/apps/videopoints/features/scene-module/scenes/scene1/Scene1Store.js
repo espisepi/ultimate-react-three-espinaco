@@ -6,7 +6,7 @@ const useScene1Store = create(set => ({
   showVideoPoints: true,
   showTextTessellation: true,
   showRollercoaster: true,
-  showGBA: false,
+  showGBA: true,
 
   setShowVideoPoints: (newShowVideoPoints) => set({ showVideoPoints: newShowVideoPoints }),
   setShowTextTessellation: (newTextTessellation) => set({ showTextTessellation: newTextTessellation }),
